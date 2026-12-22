@@ -1,0 +1,210 @@
+{
+  "name": "Day 6 - 02 Client Onboarding",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "value": "appk7UbRRiYJ4QnWP",
+          "mode": "id"
+        },
+        "tableId": {
+          "__rl": true,
+          "value": "https://airtable.com/appk7UbRRiYJ4QnWP/tbl5ZUqLLWQlASDOP/viwQ1uGzC16kxlFDl?blocks=hide",
+          "mode": "url"
+        },
+        "triggerField": "Created At",
+        "additionalFields": {
+          "fields": "Name,Client ID,Company,Email,Status,Created At"
+        }
+      },
+      "id": "9c406b6e-379b-4c72-8767-ea631de3543b",
+      "name": "Airtable Trigger",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        288
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your PAT credential. Paste the full Airtable URL of the Clients table into Table (By URL). Verify base ID."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const f = $json.fields ?? $json;\nconst clean = v => String(v ?? '').trim();\nconst rec = clean($json.id);\nif (!/^rec[a-zA-Z0-9]+$/.test(rec) || !clean(f.Name) || !clean(f.Company) || !clean(f.Email)) throw new Error('Populate Name, Company and Email before testing.');\nconst client_id=clean(f['Client ID']) || 'MAT-CL-'+rec.slice(3);\nreturn {json:{record_id:rec,client_id,name:clean(f.Name),company:clean(f.Company),status:clean(f.Status)}};\n"
+      },
+      "id": "ed7bc87a-f4d2-48b9-849f-076a4e219b3c",
+      "name": "Generate Client ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.airtable.com/v0/appk7UbRRiYJ4QnWP/Clients/\" + $json.record_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { \"Client ID\": $json.client_id } }) }}",
+        "options": {}
+      },
+      "id": "e7cd1cb7-d9d6-4e60-8ecb-992a90c0647b",
+      "name": "Save Client ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        288
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select the same Airtable PAT credential. Verify base ID in URL if your base differs."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const f = $json.fields ?? $json;\nconst clean = v => String(v ?? '').trim();\nconst rec = clean($json.id);\nif (!rec || !clean(f['Client ID'])) throw new Error('Client ID was not saved.');\nreturn {json:{client_id:f['Client ID'],message:['✅ Client registered','Client: '+clean(f.Name),'Company: '+clean(f.Company),'Client ID: '+clean(f['Client ID']),'Status: '+(clean(f.Status)||'New')].join('\\n')}};\n"
+      },
+      "id": "08fd1c37-33e0-4965-bdd3-273dd1240f02",
+      "name": "Format Onboarding Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CURG515TQ",
+          "mode": "list",
+          "cachedResultName": "matalogics-day6-airtable"
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "f6c9544a-6133-4542-a8f9-b668e981579d",
+      "name": "Notify Onboarding Team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1040,
+        288
+      ],
+      "notesInFlow": true,
+      "webhookId": "81393d2c-40c2-4d06-aecd-29e020a4e0c4",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "upwjLYOZNnvWeBSm",
+          "name": "Slack account"
+        }
+      },
+      "notes": "Choose your Slack credential and a private test channel."
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-2 Client Onboarding \n1. Generates a unique Client ID, updates Airtable using PATCH and notifies the onboarding team.  ",
+        "height": 96,
+        "width": 650,
+        "color": 5
+      },
+      "id": "927e5fb7-cc67-428f-8057-eb409799c71f",
+      "name": "Setup and test instructions1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        176
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Airtable Trigger": {
+      "main": [
+        [
+          {
+            "node": "Generate Client ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Client ID": {
+      "main": [
+        [
+          {
+            "node": "Save Client ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Client ID": {
+      "main": [
+        [
+          {
+            "node": "Format Onboarding Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Onboarding Alert": {
+      "main": [
+        [
+          {
+            "node": "Notify Onboarding Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7e68378e-a5f8-4a3c-a86f-15a5b279b39f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b33fe0ae36d1c0f1a466128bbe784ba306351a35759109cc273da0a3b4625f76"
+  },
+  "nodeGroups": [],
+  "id": "Lr51U4ackmDdObJs",
+  "tags": []
+}

@@ -1,0 +1,146 @@
+{
+  "name": "Day 6 - 01 Lead Management",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "value": "appk7UbRRiYJ4QnWP",
+          "mode": "id"
+        },
+        "tableId": {
+          "__rl": true,
+          "value": "https://airtable.com/appk7UbRRiYJ4QnWP/tblh3klxSXtCCcHrt/viwaHOxx31C4TYetr?blocks=hide",
+          "mode": "url"
+        },
+        "triggerField": "Created At",
+        "additionalFields": {
+          "fields": "Lead Name,Source,Contact Number,Email,Interested Service,Lead Status,Created At"
+        }
+      },
+      "id": "9f33f959-eca9-4fd4-8013-b284e3970cd0",
+      "name": "Airtable Trigger",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        288
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your PAT credential. Paste the full Airtable URL of the Leads table into Table (By URL). Verify base ID."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const f = $json.fields ?? $json;\nconst clean = v => String(v ?? '').trim();\nconst rec = clean($json.id);\nconst name=clean(f['Lead Name']), service=clean(f['Interested Service']);\nif (!rec || !name || !service || !(clean(f.Email) || clean(f['Contact Number']))) throw new Error('Provide lead name, service and at least one contact method.');\nreturn {json:{record_id:rec,lead_name:name,source:clean(f.Source),service,lead_status:clean(f['Lead Status']),message:['🆕 New lead received','Name: '+name,'Source: '+(clean(f.Source)||'Not specified'),'Service: '+service,'Status: '+(clean(f['Lead Status'])||'New'),'Record ID: '+rec].join('\\n')}};\n"
+      },
+      "id": "69046985-4b4a-4df0-aa60-f48600b91423",
+      "name": "Validate and Format Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CURG515TQ",
+          "mode": "list",
+          "cachedResultName": "matalogics-day6-airtable"
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "3c6eae56-9ab5-449c-a236-96b535e0ef56",
+      "name": "Notify Sales Team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        528,
+        288
+      ],
+      "notesInFlow": true,
+      "webhookId": "011fbede-a20f-43b2-9039-eaaff651180e",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "upwjLYOZNnvWeBSm",
+          "name": "Slack account"
+        }
+      },
+      "notes": "Choose your Slack credential and a private test channel."
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-1 Lead Management\n1. Detects New AirTable Leads, Validates Data, & sends Dynamic Slack Notifications\n ",
+        "height": 96,
+        "width": 650,
+        "color": 5
+      },
+      "id": "9f770e48-b809-4265-b873-b8ffbfcbc7a2",
+      "name": "Setup and test instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        192
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Airtable Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate and Format Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Format Lead": {
+      "main": [
+        [
+          {
+            "node": "Notify Sales Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1aea3d7b-61e1-49f9-bf17-6d760e3feee2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b33fe0ae36d1c0f1a466128bbe784ba306351a35759109cc273da0a3b4625f76"
+  },
+  "nodeGroups": [],
+  "id": "UargEbZbOTgPSPAw",
+  "tags": []
+}

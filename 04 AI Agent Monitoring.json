@@ -1,0 +1,146 @@
+{
+  "name": "Day 6 - 04 AI Agent Monitoring",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "value": "appk7UbRRiYJ4QnWP",
+          "mode": "id"
+        },
+        "tableId": {
+          "__rl": true,
+          "value": "https://airtable.com/appk7UbRRiYJ4QnWP/tblaLBKvJlSa9RdeG/viwHEXs1zoHxNcl3V?blocks=hide",
+          "mode": "url"
+        },
+        "triggerField": "Last Updated",
+        "additionalFields": {
+          "fields": "Agent Name,Type,Deployment Status,Last Updated"
+        }
+      },
+      "id": "b3bb4029-4fb4-48b6-988b-d9a84f29486b",
+      "name": "Airtable Trigger",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        288
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your PAT credential. Paste the full Airtable URL of the AI Agents table into Table (By URL). Verify base ID."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const f = $json.fields ?? $json;\nconst clean = v => String(v ?? '').trim();\nconst rec = clean($json.id);\nconst name=clean(f['Agent Name']), status=clean(f['Deployment Status']);\nconst alerts={'Development':['ℹ️','Development in progress'],'Testing':['🧪','Testing in progress'],'Deployed':['✅','Agent deployed successfully'],'Offline':['🚨','Agent offline — investigate availability'],'Maintenance':['⚠️','Agent undergoing maintenance']};\nif (!name || !alerts[status]) throw new Error('Provide Agent Name and a valid Deployment Status.');\nconst [icon,action]=alerts[status];\nreturn {json:{record_id:rec,agent_name:name,deployment_status:status,message:[icon+' AI Agent Status Update','Agent: '+name,'Type: '+(clean(f.Type)||'Not specified'),'Status: '+status,'Action: '+action,'Updated: '+(clean(f['Last Updated'])||'Not available')].join('\\n')}};\n"
+      },
+      "id": "9aace425-a956-445f-9407-d6fe2c680abd",
+      "name": "Classify Agent Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CURG515TQ",
+          "mode": "list",
+          "cachedResultName": "matalogics-day6-airtable"
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "e86a96a0-f471-44e4-958a-f39b7194613d",
+      "name": "Notify Operations Team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        528,
+        288
+      ],
+      "notesInFlow": true,
+      "webhookId": "e6dbd8c5-e209-41ce-b862-636c7f4fe699",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "upwjLYOZNnvWeBSm",
+          "name": "Slack account"
+        }
+      },
+      "notes": "Choose your Slack credential and a private test channel."
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-4 AI AGENT Monitoring  \n1. Monitors deployment status and generates status-specific Slack alerts. ",
+        "height": 80,
+        "width": 650,
+        "color": 5
+      },
+      "id": "13bb61d4-4980-42d5-a805-0a5c53eee609",
+      "name": "Setup and test instructions1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        192
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Airtable Trigger": {
+      "main": [
+        [
+          {
+            "node": "Classify Agent Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Agent Status": {
+      "main": [
+        [
+          {
+            "node": "Notify Operations Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "709bbb64-6b30-427a-9052-f2e0858c7cef",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b33fe0ae36d1c0f1a466128bbe784ba306351a35759109cc273da0a3b4625f76"
+  },
+  "nodeGroups": [],
+  "id": "z1ObxwBR3hK9p7U9",
+  "tags": []
+}

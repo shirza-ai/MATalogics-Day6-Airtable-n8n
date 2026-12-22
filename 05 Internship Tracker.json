@@ -1,0 +1,212 @@
+{
+  "name": "Day 6 - 05 Internship Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "value": "appk7UbRRiYJ4QnWP",
+          "mode": "id"
+        },
+        "tableId": {
+          "__rl": true,
+          "value": "https://airtable.com/appk7UbRRiYJ4QnWP/tblbR6jFwblzrqhjX/viwwhBu88KVqZHE1Y?blocks=hide",
+          "mode": "url"
+        },
+        "triggerField": "Status Updated At",
+        "additionalFields": {
+          "fields": "Task Name,Intern,Task Status,Score,Status Updated At"
+        }
+      },
+      "id": "1a6f73f5-596a-4672-984f-e6e48c776cf6",
+      "name": "Airtable Trigger",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        288
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your PAT credential. Paste the full Airtable URL of the Tasks table into Table (By URL). Verify base ID."
+    },
+    {
+      "parameters": {
+        "jsCode": "const ids=new Set();\nfor (const item of $input.all()) {\n  const f=item.json.fields ?? item.json;\n  if (!Array.isArray(f.Intern) || f.Intern.length !== 1) throw new Error('Every changed task must link to exactly one Intern.');\n  const id=f.Intern[0]; if (!/^rec[a-zA-Z0-9]+$/.test(id)) throw new Error('Invalid linked Airtable record ID.');\n  ids.add(id);\n}\nreturn ids.size ? [{json:{intern_ids:[...ids]}}] : [];\n"
+      },
+      "id": "4f878529-8a64-4c07-8c60-753582bcbfc8",
+      "name": "Identify Affected Interns",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appk7UbRRiYJ4QnWP",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblbR6jFwblzrqhjX",
+          "mode": "list",
+          "cachedResultName": "Tasks",
+          "cachedResultUrl": "https://airtable.com/appk7UbRRiYJ4QnWP/tblbR6jFwblzrqhjX"
+        },
+        "options": {}
+      },
+      "id": "297f7365-a042-4457-a98f-7da1945015a6",
+      "name": "Search All Tasks",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2,
+      "position": [
+        528,
+        288
+      ],
+      "alwaysOutputData": true,
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Choose Airtable PAT, base and Tasks table. Return All must be on; no search filter."
+    },
+    {
+      "parameters": {
+        "jsCode": "const ids=$('Identify Affected Interns').first().json.intern_ids;\nconst tasks=$input.all().map(({json})=>({id:json.id, f:json.fields??json})).filter(t=>t.id);\nreturn ids.map(id=>{\n  const assigned=tasks.filter(t=>Array.isArray(t.f.Intern)&&t.f.Intern.includes(id));\n  const completed=assigned.filter(t=>t.f['Task Status']==='Completed');\n  const scores=[];\n  for (const t of completed) {\n    const value=t.f.Score;\n    if(value===undefined||value===null||value==='') continue;\n    if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>100) throw new Error('Task '+t.id+' has a score outside 0–100.');\n    scores.push(value);\n  }\n  const average=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length*10)/10:null;\n  return {json:{intern_record_id:id,task_count:assigned.length,completed_tasks:completed.length,performance_score:average,graded_tasks:scores.length}};\n});\n"
+      },
+      "id": "c329d579-3541-4e53-b31e-5622479995c7",
+      "name": "Recalculate Intern Performance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.airtable.com/v0/appk7UbRRiYJ4QnWP/Interns/\" + $json.intern_record_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { \"Task Count\": $json.task_count, \"Completed Tasks\": $json.completed_tasks, \"Performance Score\": $json.performance_score } }) }}\n\n\n\n\n",
+        "options": {}
+      },
+      "id": "f3feb96a-6ab1-4892-b1a2-26bf96d2302c",
+      "name": "Update Intern Performance",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        288
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select the same Airtable PAT credential. Verify base ID in URL if your base differs."
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-5 Internship Tracker \n1. Calculates task counts, completed tasks and average performance scores dynamically. ",
+        "height": 80,
+        "width": 650,
+        "color": 5
+      },
+      "id": "8cdc8387-f9f0-43f1-b3bd-4844728eb2f5",
+      "name": "Setup and test instructions1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        176
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Airtable Trigger": {
+      "main": [
+        [
+          {
+            "node": "Identify Affected Interns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify Affected Interns": {
+      "main": [
+        [
+          {
+            "node": "Search All Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search All Tasks": {
+      "main": [
+        [
+          {
+            "node": "Recalculate Intern Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recalculate Intern Performance": {
+      "main": [
+        [
+          {
+            "node": "Update Intern Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ebdb87c2-5673-4b11-8d6c-7c0d226e6a6a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b33fe0ae36d1c0f1a466128bbe784ba306351a35759109cc273da0a3b4625f76"
+  },
+  "nodeGroups": [],
+  "id": "wnjP66vO4lVYT9DL",
+  "tags": []
+}

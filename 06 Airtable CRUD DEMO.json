@@ -1,0 +1,305 @@
+{
+  "name": "Day 6 - 06 Airtable CRUD Demo",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const marker = 'CRUD-DEMO-' + Date.now() + '-' + Math.random().toString(36).slice(2,8);\nreturn { json: { marker, fields: { 'Lead Name': marker, Source: 'Website', Email: 'crud-demo@example.com', 'Interested Service': 'AI Automation', 'Lead Status': 'New' } } };"
+      },
+      "name": "Prepare Unique Test Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        304
+      ],
+      "id": "b7976233-e00a-4859-a722-ee18e70f6a97"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.airtable.com/v0/appk7UbRRiYJ4QnWP/Leads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: $json.fields }) }}",
+        "options": {}
+      },
+      "name": "Create Test Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        304
+      ],
+      "id": "7011e02a-d12f-48d8-ac1e-fef2c963539e",
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your existing Airtable Personal Access Token credential."
+    },
+    {
+      "parameters": {
+        "url": "https://api.airtable.com/v0/appk7UbRRiYJ4QnWP/Leads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filterByFormula",
+              "value": "={{ \"RECORD_ID() = '\" + $json.id + \"'\" }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Search Created Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        304
+      ],
+      "id": "7978cd6b-6e30-42a6-81c8-7906515d7996",
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your existing Airtable Personal Access Token credential."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const created = $('Create Test Lead').first().json;\nconst expected = $('Prepare Unique Test Lead').first().json.marker;\nconst records = $json.records;\nif (!Array.isArray(records) || records.length !== 1) throw new Error('Search must return exactly one record.');\nconst r = records[0];\nif (!/^rec[a-zA-Z0-9]+$/.test(r.id) || r.id !== created.id || r.fields?.['Lead Name'] !== expected || !expected.startsWith('CRUD-DEMO-')) throw new Error('Safety check failed: not the temporary record from this execution.');\nreturn { json: { record_id:r.id, marker:expected, previous_status:r.fields['Lead Status'] } };"
+      },
+      "name": "Verify Test Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        304
+      ],
+      "id": "90ac6409-c4db-4be7-bc76-e9524026f85a"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.airtable.com/v0/appk7UbRRiYJ4QnWP/Leads/\" + $json.record_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { \"Lead Status\": \"Qualified\" } }) }}",
+        "options": {}
+      },
+      "name": "Update Test Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        304
+      ],
+      "id": "dcc88e9c-9967-46e8-8942-642306a3df6a",
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your existing Airtable Personal Access Token credential."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const verified=$('Verify Test Record').first().json;\nif ($json.id !== verified.record_id || $json.fields?.['Lead Name'] !== verified.marker || $json.fields?.['Lead Status'] !== 'Qualified' || !verified.marker.startsWith('CRUD-DEMO-')) throw new Error('Update verification failed; deletion blocked.');\nreturn {json:{record_id:$json.id,marker:verified.marker,updated_status:$json.fields['Lead Status']}};"
+      },
+      "name": "Verify Update Before Delete",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        304
+      ],
+      "id": "a5b8ee96-2757-42c5-a015-33e8ed6a3914"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ \"https://api.airtable.com/v0/appk7UbRRiYJ4QnWP/Leads/\" + $json.record_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {}
+      },
+      "name": "Delete Only Test Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        304
+      ],
+      "id": "38c12dc1-1169-44c1-94fb-5de795d7de6c",
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your existing Airtable Personal Access Token credential."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const verified=$('Verify Update Before Delete').first().json;\nif ($json.deleted !== true || $json.id !== verified.record_id) throw new Error('Delete not confirmed.');\nreturn {json:{success:true,record_id:verified.record_id,test_lead:verified.marker,create:'Passed',search:'Passed',update:'Passed',status_after_update:verified.updated_status,delete:'Passed',deleted:true}};"
+      },
+      "name": "CRUD Success Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        304
+      ],
+      "id": "6b7b6ab5-518b-47f5-b09a-a0657714e61e"
+    },
+    {
+      "parameters": {
+        "content": "## CRUD DEMO WORKFLOW\nDemonstrates CREATE, READ, UPDATE and DELETE operations using AirTable REST API with record verification safeguards.",
+        "height": 256,
+        "width": 2224,
+        "color": "#ADCDF0"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        192
+      ],
+      "typeVersion": 1,
+      "id": "69b0894c-9d74-4af3-8050-9d89aaeb80e2",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ],
+      "id": "a8251e67-7a36-494d-9b4f-cdcd50d5d96c"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Prepare Unique Test Lead": {
+      "main": [
+        [
+          {
+            "node": "Create Test Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Test Lead": {
+      "main": [
+        [
+          {
+            "node": "Search Created Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Created Lead": {
+      "main": [
+        [
+          {
+            "node": "Verify Test Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Test Record": {
+      "main": [
+        [
+          {
+            "node": "Update Test Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Test Lead": {
+      "main": [
+        [
+          {
+            "node": "Verify Update Before Delete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Update Before Delete": {
+      "main": [
+        [
+          {
+            "node": "Delete Only Test Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Only Test Lead": {
+      "main": [
+        [
+          {
+            "node": "CRUD Success Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Unique Test Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8239ed3d-3847-4765-b4f0-c4a9e362102e",
+  "meta": {
+    "instanceId": "b33fe0ae36d1c0f1a466128bbe784ba306351a35759109cc273da0a3b4625f76"
+  },
+  "nodeGroups": [],
+  "id": "shgwwBseRKfdG7rH",
+  "tags": []
+}

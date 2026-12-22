@@ -1,0 +1,143 @@
+{
+  "name": "Day 6 - 03 Project Tracking",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "value": "appk7UbRRiYJ4QnWP",
+          "mode": "id"
+        },
+        "tableId": {
+          "__rl": true,
+          "value": "https://airtable.com/appk7UbRRiYJ4QnWP/tbllmUKCi3bQOMQbv/viwGBZsna9su95vDM?blocks=hide",
+          "mode": "url"
+        },
+        "triggerField": "Status Updated At",
+        "additionalFields": {
+          "fields": "Project Name,Assigned To,Assigned Email,Deadline,Status,Status Updated At"
+        }
+      },
+      "id": "265726ed-032a-4984-af9f-7ebd23905e27",
+      "name": "Airtable Trigger",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        288
+      ],
+      "notesInFlow": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "HmPFzbWbPxLwTvuE",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "notes": "Select your PAT credential. Paste the full Airtable URL of the Projects table into Table (By URL). Verify base ID."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const f = $json.fields ?? $json;\nconst clean = v => String(v ?? '').trim();\nconst rec = clean($json.id);\nconst project=clean(f['Project Name']), status=clean(f.Status), email=clean(f['Assigned Email']);\nconst guidance={'Not Started':'Please review the scope and prepare to begin.','In Progress':'Please continue work and keep the team updated.','Under Review':'The project is ready for review.','Completed':'Great work! The project is marked complete.','On Hold':'Please review blockers before resuming.'};\nif (!project || !guidance[status] || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error('Provide a project name, valid status and Assigned Email.');\nreturn {json:{record_id:rec,email,subject:'Project update: '+project+' — '+status,message:['Hello '+(clean(f['Assigned To'])||'Team')+',','','Project: '+project,'Current status: '+status,'Deadline: '+(clean(f.Deadline)||'Not set'),'',guidance[status],'','MATalogics AI Operations'].join('\\n')}};\n"
+      },
+      "id": "314dd920-b191-4b20-b356-05af2dad303e",
+      "name": "Build Project Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9d4eeb5f-0a59-41c9-8bb5-f172369a4e35",
+      "name": "Send Project Notification",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        288
+      ],
+      "notesInFlow": true,
+      "webhookId": "6f5b47c4-e263-4299-86e8-18cd4385355f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "BwOtQjfGAYb6MZBD",
+          "name": "Gmail account"
+        }
+      },
+      "notes": "Choose Gmail credential; use your own email in Assigned Email during testing."
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-3 Project Tracking \n1. Monitors project status changes and sends personalized Gmail notifications. ",
+        "height": 80,
+        "width": 650,
+        "color": 5
+      },
+      "id": "a29d1df9-9b0f-46d1-8d45-e532d14a6c20",
+      "name": "Setup and test instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        192
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Airtable Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build Project Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Project Email": {
+      "main": [
+        [
+          {
+            "node": "Send Project Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fbfb35ed-54f3-4026-9a8d-e83107ce4052",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b33fe0ae36d1c0f1a466128bbe784ba306351a35759109cc273da0a3b4625f76"
+  },
+  "nodeGroups": [],
+  "id": "DvkpZYr0ZxPWw9TV",
+  "tags": []
+}
